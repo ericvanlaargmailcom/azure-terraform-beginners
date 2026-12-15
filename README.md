@@ -1,10 +1,29 @@
 # OpenTofu op Azure
 
-Deze branch bouwt een nieuwe demo in West-Europa. Gebruik een verse clone van
+Deze branch bouwt een nieuwe demo in Belgium Central. Gebruik een verse clone van
 `demo/opentofu` en werk in `opentofu/`. De lokale state staat in
 `opentofu/demo.tfstate`. Bewaar die veilig tot na het opruimen.
 Kopieer geen bestaande state of backendconfiguratie. De slides in docs/
 beschrijven de oorspronkelijke Terraform-oefening.
+
+## Hervatten na een 403 in West-Europa
+
+Werk in dezelfde map met de bestaande state en instellingen. Sla de voorbereiding
+over. De bestaande groep houdt haar metadatalocatie in West-Europa. De VM en
+het netwerk komen in Belgium Central. Nieuwe groepen gebruiken Belgium Central.
+
+Voer in `opentofu/` eerst deze controles uit.
+
+```bash
+git pull --ff-only
+tofu state list
+az vm list-skus --subscription "$(jq -r .subscription_id demo.auto.tfvars.json)" --location belgiumcentral --size Standard_B1s --resource-type virtualMachines --all --query "[?name=='Standard_B1s'].{SKU:name,Restrictions:restrictions}" -o json
+```
+
+Controleer of de SKU verschijnt zonder regiobeperking. Dit garandeert geen
+capaciteit of toegang tot netwerkresources. Ga door bij “Tijdens de demo”.
+Als alleen `azurerm_resource_group.demo` in de state staat, verwacht je zeven
+toevoegingen. Stop bij vervanging of verwijdering.
 
 ## Eenmalig vóór de demo
 
@@ -36,7 +55,7 @@ tofu validate
 tofu plan
 ```
 
-Verwacht acht toevoegingen zonder wijzigingen of verwijderingen. De NSG laat
+Bij een lege state verwacht je acht toevoegingen zonder wijzigingen of verwijderingen. De NSG laat
 alleen inkomend TCP-verkeer op poort 80 toe. SSH is ook binnen het VNet
 geblokkeerd. Controleer de kosten van B1s, 32 GiB Standard SSD, statisch IP en
 dataverkeer. Gebruik geen eerder opgeslagen plan.

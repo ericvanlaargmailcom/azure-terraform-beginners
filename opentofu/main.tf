@@ -19,12 +19,17 @@ provider "azurerm" {
 
 resource "azurerm_resource_group" "demo" {
   name     = var.resource_group
-  location = "westeurope"
+  location = local.region
+
+  # Preserve group metadata in its original region after a partial deployment.
+  lifecycle {
+    ignore_changes = [location]
+  }
 }
 
 locals {
   group  = azurerm_resource_group.demo.name
-  region = azurerm_resource_group.demo.location
+  region = "belgiumcentral"
 }
 
 resource "azurerm_virtual_network" "demo" {
