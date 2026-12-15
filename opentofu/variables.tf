@@ -12,13 +12,6 @@ variable "resource_group" {
     error_message = "Use rg-tofu-demo- followed by a unique lowercase suffix."
   }
 }
-variable "client_ipv4" {
-  type = string
-  validation {
-    condition     = can(cidrnetmask("${var.client_ipv4}/32")) && var.client_ipv4 != "0.0.0.0"
-    error_message = "Enter a single public IPv4 address without a mask."
-  }
-}
 variable "admin_password" {
   type        = string
   sensitive   = true
