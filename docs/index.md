@@ -1,89 +1,128 @@
-Terraform and Azure for Beginners
+# OpenTofu op Azure voor beginners
 
-Get up and running with Terraform on Azure
+*Live demo met Eric van Laar · Aino Cloud Solutions*
 
-My name is Eric van Laar and I'm a Microsoft Certified Trainer with Aino Cloud Solutions. I like building things. In my past life I was a Ops engineer, now I teach and help users get started with Infrastructure as Code.
+In deze demo zet je een webserver op in **Belgium Central**. Je leest eerst welke
+resources OpenTofu wil maken, controleert daarna of Apache via het openbare
+IP-adres antwoordt en ruimt tot slot alles weer op.
 
-Welcome to the beginner's guide to Terraform on Azure. We'll have you provisioning your first application on Azure with Terraform in less than 15 minutes. If you're new to Terraform or Azure, this webinar is for YOU. And if you're a Terraform veteran, hang around, perhaps you'll learn a few new tricks.
+## Wat bouwen we?
 
-Learning a new skill can be scary and weird. Maybe you are not a programmer. Don't let that stop you. Terraform is not like learning C or Java. You do not need to be a software developer to take advantage of Terraform.
+In [main.tf](https://github.com/ericvanlaargmailcom/azure-terraform-beginners/blob/demo/opentofu/opentofu/main.tf) beschrijf je hoe de infrastructuur
+eruit moet zien. OpenTofu bepaalt de volgorde aan de hand van de verwijzingen
+tussen resources. De netwerkinterface heeft bijvoorbeeld het ID van het subnet
+nodig. OpenTofu maakt daarom eerst het subnet aan.
 
-Our goal today is to equip you with some basic skills and get you started on your journey with infrastructure as code. Once you've got some basic Terraform skills this gets a lot easier. It's like learning any new language. The key is to get started with the basics and practice.
+| Onderdeel | Wat zie je in het plan? |
+| --- | --- |
+| Resourcegroep | Een eigen groep met de naam `rg-tofu-demo-…` |
+| Netwerk | Een virtueel netwerk en het subnet `web` |
+| Verbinding | Een statisch openbaar IP-adres en een netwerkinterface |
+| Toegang | Een netwerkbeveiligingsgroep (NSG) en de koppeling met de netwerkinterface |
+| Webserver | De VM `demo-web` met Ubuntu 24.04 LTS en een Standard SSD van 32 GiB |
 
-What is Microsoft Azure?
-Microsoft Azure is a cloud computing platform that you can use to run your infrastructure and applications. 
+De NSG laat alleen inkomend TCP-verkeer op poort 80 toe. Ook binnen het
+virtuele netwerk is SSH geblokkeerd. Bij de eerste start installeert
+[cloud-init](https://github.com/ericvanlaargmailcom/azure-terraform-beginners/blob/demo/opentofu/opentofu/cloud-init.yaml) Apache en schrijft het de
+startpagina. Gebruik deze openbare HTTP-pagina alleen voor de demo.
 
-What Can I Build in Azure?
-.contents[
-* Linux Virtual Machines
-* Windows Virtual Machines
-* Containers
-* Networks
-* Databases
-* Functions as a Service
-* Much, much more...
-]
-What can I build in Azure? Just about anything! The beauty of the cloud is that it allows organizations and companies to rent their infrastructure. Traditionally if you wanted to run an application you'd either need to build your own data center or lease some space from a data center provider. You could then buy a bunch of servers, install your operating system and application on them and configure your application for use. Most companies do not want to be in the business of running data centers.  And guess what - Microsoft is really good at this. They have a ton of experience and huge teams of people to maintain the hardware and network connectivity that you need, and you can simply rent your resources by the hour (or even by the minute).  It's pay-as-you go computing that you use just like a utility. Imagine I have three faucets, labeled compute, network, and storage. I can turn on as much as I need, run it for as long as I want, and then shut it off when I'm done using it. Those resources I was using are returned back to the pool of compute, network and storage.
+## 1. Bereid een nieuwe demo voor
 
-What is Terraform?
--------------------------
-* Infrastructure as Code
-* Executable Documentation
-* Human and machine readable
-* Easy to learn
-* Test, share, re-use, automate
-* Works on all major cloud providers
-]
+> **Hervat je na een 403 in West-Europa?** Ga in je bestaande map naar de
+> [herstelinstructies in de README](https://github.com/ericvanlaargmailcom/azure-terraform-beginners/blob/demo/opentofu/README.md#hervatten-na-een-403-in-west-europa).
+> Behoud je state en instellingen. Sla stap 1 over.
 
-Terraform is the DNA of your infrastructure.
+Gebruik Azure Cloud Shell in **Bash** met persistente privéopslag, Azure CLI,
+Git, Python 3, jq en OpenTofu 1.10.6. Controleer of Microsoft.Compute en
+Microsoft.Network in je MSDN-abonnement geregistreerd zijn. Houd rekening
+met kosten voor de VM, de schijf, het openbare IP-adres en dataverkeer.
 
-Live Demo
-=========================
-Let's do a live demo! I'm going to walk you through the process of building a very simple application in Azure. First we'll go through the Azure Portal and see how you might deploy a virtual machine manually. Next we'll take a peek at an Azure Resource Manager template. Then we'll deploy our application using Terraform.
+Controleer je abonnement en haal de demobranch op in een nieuwe map.
 
-First we'll log onto the Azure portal. If you don't have an account yet you can sign up for free. Microsoft will give you $200 USD in Azure credits to use in your first 30 days. Or you can sign up for the Visual Studio Dev Essentials subscription and get $25 a month to use:
+```bash
+az account list -o table
+tofu version
+git clone --branch demo/opentofu --single-branch https://github.com/ericvanlaargmailcom/azure-terraform-beginners.git tofu-demo
+cd tofu-demo/opentofu
+python3 demo.py --prepare
+```
 
-https://azure.microsoft.com/en-us/pricing/member-offers/credit-for-visual-studio-subscribers/
+[demo.py](https://github.com/ericvanlaargmailcom/azure-terraform-beginners/blob/demo/opentofu/opentofu/demo.py) zoekt één actief abonnement met MSDN in
+de naam. Bij meerdere treffers of een afwijkende naam voer je
+`python3 demo.py --prepare --subscription <MSDN-ID>` uit. Vervang
+`<MSDN-ID>` door de gecontroleerde abonnements-ID.
 
-Once you've signed in you'll see your landing page in the Portal. One of the things I like about Azure is the ability to have custom dashboards that show different resources. This is my Terraform dashboard. 
+Controleer het getoonde abonnement en de groepsnaam. Blijf voor alle volgende
+stappen in dezelfde map. Het bestand `demo.auto.tfvars.json` bevat onder meer
+het VM-wachtwoord. OpenTofu houdt in `demo.tfstate` bij welke Azure-resources
+bij de configuratie horen. Bewaar beide bestanden privé tot na het opruimen.
+Deel ze ook niet tijdens het presenteren.
 
-Over here on the left side is the main navigation menu where I can view or build different types of cloud resources. Let's say I wanted to build a new virtual machine. I can click this plus symbol and walk through the little quickstart wizard to get a virtual machine stood up. Easy right? So you might be thinking to yourself at this point, why would I need Terraform when I already have this handy GUI here? Let's talk about complexity a bit. The Azure UI has actually hidden away most of the pieces that are required to stand up my VM. 
+## 2. Lees het plan
 
-While using the GUI to stand up one or a handful of machines is useful, what if I need to create dozens or hundreds of machines?  Or build a complex application stack that contains multiple different platforms and components?  Going through the UI over and over, hoping I won't make any mistakes is not an ideal way to do this.  Manual processes quickly become burdensome the more complex my infrastructure needs are.
+```bash
+tofu fmt
+tofu init
+tofu validate
+tofu plan
+```
 
-Ok, so what about ARM templates?  You might have heard of Azure Resource Manager.  These ARM templates are preconfigured settings that allow you to define your Azure infrastructure. ARM templates are defined on JSON, or Javascript Object Notation.  JSON is the defacto standard language of APIs. When computers need to talk to one another across the network they often use JSON formatted data. JSON is great for computers but not so friendly to humans. Let me show you what I mean by that. We're going to play a little game called "Fun with JSON". This also works with AWS Cloudformation and GCP Deployment manager, by the way.
+Met `fmt` maak je de opmaak consistent. Met `init` stel je de lokale state in
+en installeer je de AzureRM-provider. Daarna controleert `validate` de
+configuratie en laat `plan` zien wat er in Azure zou veranderen.
 
-Here's an example of an ARM template that I pulled from the Azure Quickstart repo. JSON has lots of commas and curly braces. These are all required so that the computers reading this code know how to reconstruct the data you want to use to build your infrastructure. 
+Bij een nieuwe demo verwacht je deze samenvatting.
 
-I took this template and dropped it into a JSON testing tool, and then I removed a few random commas and curly braces. Everybody makes mistakes, and when you have ten thousand commas and curly braces to look after, it's inevitable you will forget one here and there, or add an extra character where it shouldn't be.
+```text
+Plan: 8 to add, 0 to change, 0 to destroy.
+```
 
-Now I've gone and messed this file up to the point where I don't know what to fix anymore to repair it.  I once had a nightmare, i was in this jungle and all the vines were shaped like curly braces, and there were thorns on the vines, those thorns were all commas.  The JSON jungle.  It wasn't fun.  Let me show you a side-by-side comparision of JSON vs Terraform
+Kun je de acht resources in de tabel terugvinden? De koppeling van de NSG
+aan de netwerkinterface telt apart mee. Staat na een eerdere poging alleen
+`azurerm_resource_group.demo` in de state, dan verwacht je zeven toevoegingen.
+Stop bij onverwachte wijzigingen, vervangingen of verwijderingen.
 
-This is not to bash on ARM templates. They are super reliable once you get them configured correctly. JSON is just not that fun to build and edit.
+## 3. Maak de webserver en test Apache
 
-Which brings us back to Terraform. Terraform is easy to learn, and easy to edit. It's also built right into your Azure account! Let's get started using Terraform on Azure CloudShell. If you have an Azure account feel free to follow along!
+```bash
+tofu apply
+```
 
-First I will click on the CloudShell icon here to open up a CloudShell prompt. Azure CloudShell is like having a portable workstation with a bunch of tools you can use to build and work with your Azure workloads. The Azure command line is built in, and Terraform and Git are also included. 
+Controleer het nieuwe plan en bevestig met `yes`. Bekijk in de Azure Portal
+hoe de resourcegroep zich vult. Zodra OpenTofu klaar is, lees je het
+openbare IP-adres uit en vraag je de startpagina op.
 
-Once i've opened a command prompt, I can use the `git clone` command to pull some code off of GitHub and into my cloudshell environment.
+```bash
+tofu output -raw public_ip
+curl -fsS "http://$(tofu output -raw public_ip)/"
+```
 
-`git clone https://github.com/ericvanlaargmailcom/azure-terraform-beginners`
+Zoek in de HTML naar **Apache werkt!** Je kunt ook `http://<public_ip>/`
+openen in je browser. Krijg je nog geen antwoord? Cloud-init kan enkele
+minuten nodig hebben. Probeer daarna de curl-opdracht opnieuw.
 
-This is a really simple terraform config to stand up a single VM with a web page on it. Now I can change into the repo that I just downloaded:
+Voer nog eens `tofu plan` uit. Als de infrastructuur overeenkomt met de
+configuratie, stelt OpenTofu geen wijzigingen voor.
 
-The next step is to configure a couple of variables.  For that I can use the handy build in text editor with the `code` command. You're also welcome to use vi, nano, or emacs which are all installed in your cloudshell.
+## 4. Ruim de demo op
 
-Everyone should pick a different name for their application.  You can also choose a region close to your location if you like.  I'm going to go with westus.  
+Controleer met `tofu state list` welke resources OpenTofu beheert. Kijk ook
+in de Azure Portal of de groep uitsluitend demoresources bevat.
 
-Once we have our variables saved we're going to run `terraform init`
+```bash
+tofu state list
+tofu destroy
+```
 
-Then we run `terraform plan`
+Lees het verwijderplan en bevestig alleen met `yes` als uitsluitend de demo
+verdwijnt. Controleer vervolgens of de resourcegroep weg is.
 
-And finally we'll run `terraform apply`
+```bash
+az group exists \
+  --subscription "$(jq -r .subscription_id demo.auto.tfvars.json)" \
+  --name "$(jq -r .resource_group demo.auto.tfvars.json)"
+```
 
-Now watch here in the portal, we can actually see our resources being built in real-time.  Terraform is quickly and efficiently standing up all of the resources configured in our terraform code.  While that builds let's walk through this Terraform code step by step and explain what's going on.
-
-Hey, look our application is up and running!  Let's click on the link here in the outputs and see what we built!
-
-When I'm done here, cleanup is really easy.  All I have to do is run `terraform destroy` and all of my resources will be wiped out!
-
+De verwachte uitkomst is **`false`**. Krijg je `true`? Bewaar de state en instellingen
+en controleer de groep in Azure. Verwijder pas na `false` de lokale plannen,
+het instellingenbestand en de stateback-ups van deze demo.
