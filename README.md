@@ -22,16 +22,19 @@ az account list --query "[?state=='Enabled'].[name,id]" -o table
 ```
 
 Kies expliciet de ID van je MSDN-testabonnement. Gebruik het publieke IPv4-adres
-van je eigen internetverbinding en een eigen OpenSSH-sleutel (Ed25519 of RSA
-van minimaal 2048 bits). Maak zo nodig lokaal een nieuwe sleutel met
-`ssh-keygen -t ed25519 -f ~/.ssh/tofu-demo`. Gebruik alleen het .pub-bestand
-als invoer. Houd deze shell open voor de hele oefening.
+van je eigen internetverbinding. Kies een uniek demowachtwoord
+van 12 tot 72 tekens met hoofdletters, kleine letters, cijfers en symbolen.
+De invoer blijft verborgen. Het plan, de state en back-ups bevatten het
+wachtwoord in leesbare vorm. Gebruik privéopslag en houd de shell open.
 
 ```bash
 read -rp 'MSDN subscription ID: ' TF_VAR_subscription_id
 read -rp 'Eigen publieke IPv4 zonder /32: ' TF_VAR_client_ipv4
 export TF_VAR_subscription_id TF_VAR_client_ipv4
-export TF_VAR_ssh_public_key="$(cat ~/.ssh/tofu-demo.pub)"
+umask 077
+IFS= read -rsp 'Demowachtwoord: ' TF_VAR_admin_password
+echo
+export TF_VAR_admin_password
 export TF_VAR_resource_group="rg-tofu-demo-$(date -u +%Y%m%d%H%M%S)"
 az account show --subscription "$TF_VAR_subscription_id" --query '[name,id]' -o table
 ```
@@ -58,11 +61,11 @@ Het toepassen van een opgeslagen plan vraagt geen tweede bevestiging.
 ```bash
 tofu apply demo.tfplan
 ip=$(tofu output -raw public_ip)
-ssh -i ~/.ssh/tofu-demo azureuser@"$ip" 'cloud-init status --wait'
+ssh azureuser@"$ip" 'cloud-init status --wait'
 curl -fsS "http://$ip/"
 ```
 
-Test vanaf het toegestane IP. Cloud-init installeert Apache bij de eerste
+Voer SSH en curl uit vanaf het toegestane IP. Kopieer bij Cloud Shell het VM-adres naar je lokale terminal. Cloud-init installeert Apache bij de eerste
 start. Na enkele minuten hoort de pagina “Apache werkt!” te tonen.
 
 ## Opruimen
@@ -79,4 +82,4 @@ az group exists --subscription "$TF_VAR_subscription_id" --name "$TF_VAR_resourc
 
 De laatste opdracht hoort `false` te geven. Alleen de VM stoppen laat kosten
 voor onder meer de schijf en het IP doorlopen. Verwijder het opgeslagen plan
-na afloop en commit nooit state, sleutels of plannen.
+en de stateback-ups na bevestigde verwijdering. Voer daarna `unset TF_VAR_admin_password` uit. Commit nooit state, wachtwoorden of plannen.

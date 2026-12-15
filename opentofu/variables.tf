@@ -19,10 +19,13 @@ variable "client_ipv4" {
     error_message = "Enter a single public IPv4 address without a mask."
   }
 }
-variable "ssh_public_key" {
-  type = string
+variable "admin_password" {
+  type        = string
+  sensitive   = true
+  nullable    = false
+  description = "Unique password for azureuser on the demo VM."
   validation {
-    condition     = can(regex("^ssh-(rsa|ed25519) [A-Za-z0-9+/]+=*( [^\\r\\n]*)?$", trimspace(var.ssh_public_key)))
-    error_message = "Supply one OpenSSH RSA or Ed25519 public key."
+    condition     = length(var.admin_password) >= 12 && length(var.admin_password) <= 72
+    error_message = "Use 12 to 72 characters."
   }
 }

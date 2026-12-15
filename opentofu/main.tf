@@ -105,11 +105,8 @@ resource "azurerm_linux_virtual_machine" "web" {
   size                            = "Standard_B1s"
   network_interface_ids           = [azurerm_network_interface.web.id]
   admin_username                  = "azureuser"
-  disable_password_authentication = true
-  admin_ssh_key {
-    username   = "azureuser"
-    public_key = trimspace(var.ssh_public_key)
-  }
+  disable_password_authentication = false
+  admin_password                  = var.admin_password
   os_disk {
     caching              = "ReadWrite"
     storage_account_type = "StandardSSD_LRS"
