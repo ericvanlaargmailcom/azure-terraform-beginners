@@ -1,0 +1,15 @@
+#cloud-config
+ssh_pwauth: false
+package_update: true
+packages:
+  - apache2
+write_files:
+  - path: /var/www/html/index.html
+    defer: true
+    permissions: '0644'
+    content: |
+      <!doctype html>
+      <html lang="nl"><meta charset="utf-8"><title>OpenTofu op Azure</title>
+      <h1>Apache werkt!</h1><p>Ubuntu 24.04 LTS op Azure met OpenTofu.</p></html>
+runcmd:
+  - [systemctl, enable, --now, apache2]
