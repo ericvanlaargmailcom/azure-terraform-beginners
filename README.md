@@ -6,53 +6,44 @@ Deze branch bouwt een nieuwe demo in West-Europa. Gebruik een verse clone van
 Kopieer geen bestaande state of backendconfiguratie. De slides in docs/
 beschrijven de oorspronkelijke Terraform-oefening.
 
-## Voorbereiden
+## Eenmalig vóór de demo
 
-Gebruik Bash, Azure CLI en OpenTofu (getest met 1.10.6 en AzureRM 4.50.0).
-Het testabonnement moet Microsoft.Compute en Microsoft.Network al geregistreerd
-hebben en B1s toestaan. Automatische providerregistratie is uitgeschakeld.
+Gebruik Azure Cloud Shell (Bash) met persistente privéopslag, Python 3, Azure CLI
+en OpenTofu 1.10.6. Microsoft.Compute en Microsoft.Network moeten geregistreerd
+zijn. Controleer met `az account list -o table` welk abonnement MSDN is.
+
+Open https://api.ipify.org in je eigen browser. Plak het getoonde IPv4-adres
+bij de volgende stap. Het uitgaande adres van Cloud Shell is anders.
 
 ```bash
 cd opentofu
-tofu fmt
-tofu init
-tofu validate
-az login
-az account list --query "[?state=='Enabled'].[name,id]" -o table
+read -rp 'Publiek IPv4 van je browser: ' ip
+python3 demo.py --prepare "$ip"
 ```
 
-Kies expliciet de ID van je MSDN-testabonnement. Gebruik het publieke IPv4-adres
-van je eigen internetverbinding. Kies een uniek demowachtwoord
-van 12 tot 72 tekens met hoofdletters, kleine letters, cijfers en symbolen.
-De invoer blijft verborgen. Het plan, de state en back-ups bevatten het
-wachtwoord in leesbare vorm. Gebruik privéopslag en houd de shell open.
+Bij precies één actief abonnement met MSDN in de naam kiest het script dat
+abonnement. Bij een afwijkende naam of meerdere matches voeg je aan de
+voorbereidingsopdracht `--subscription` en de gecontroleerde MSDN-ID toe.
+Controleer de getoonde naam, ID, groepsnaam en het IP vóór de demo.
+
+Het script kiest een unieke groepsnaam en gebruikt het eerder geëxporteerde
+`TF_VAR_admin_password` of genereert een willekeurig wachtwoord voor azureuser.
+De vier waarden staan lokaal in `demo.auto.tfvars.json`, uitgesloten van Git.
+Bewaar dit bestand, het plan en de state privé. Ze bevatten het wachtwoord.
+Gebruik een schone map zonder andere variabelenbestanden. Blijf op dezelfde
+internetverbinding en controleer vooraf of het publieke adres nog klopt.
+
+## Tijdens de demo
 
 ```bash
-read -rp 'MSDN subscription ID: ' TF_VAR_subscription_id
-read -rp 'Eigen publieke IPv4 zonder /32: ' TF_VAR_client_ipv4
-export TF_VAR_subscription_id TF_VAR_client_ipv4
-umask 077
-IFS= read -rsp 'Demowachtwoord: ' TF_VAR_admin_password
-echo
-export TF_VAR_admin_password
-export TF_VAR_resource_group="rg-tofu-demo-$(date -u +%Y%m%d%H%M%S)"
-az account show --subscription "$TF_VAR_subscription_id" --query '[name,id]' -o table
+python3 demo.py
 ```
 
-Controleer de identiteit en het abonnement. Start alleen met een lege state en
-een ongebruikte groepsnaam. Bewaar de variabelen voor het opruimen.
-
-```bash
-if [[ ! -e demo.tfstate && "$(az group exists --subscription "$TF_VAR_subscription_id" --name "$TF_VAR_resource_group")" == false ]]; then
-  tofu plan -input=false -out=demo.tfplan && tofu show demo.tfplan
-else
-  echo 'Stop en controleer state, Azure-toegang en groepsnaam.'
-fi
-```
-
-Verwacht acht toevoegingen zonder wijzigingen of verwijderingen. De VM bevat
-een 32 GiB Standard SSD. Controleer de /32-regel voor TCP 22 en 80 en de
-kosten voor VM, schijf, verkeer en statisch IP. Behandel het plan als privé.
+Dit controleert het abonnement en de beschikbaarheid van de groepsnaam,
+draait fmt -check, init, validate en plan zonder invoer en stopt vóór apply.
+Verwacht acht toevoegingen zonder wijzigingen of verwijderingen. Controleer
+de /32-regel voor TCP 22 en 80 en de kosten van B1s, 32 GiB Standard SSD,
+statisch IP en dataverkeer. Gebruik alleen een vers, geslaagd plan.
 
 ## Alleen na akkoord
 
@@ -77,9 +68,9 @@ demo verdwijnt en bevestig het destroy-plan interactief.
 ```bash
 tofu state list
 tofu destroy
-az group exists --subscription "$TF_VAR_subscription_id" --name "$TF_VAR_resource_group"
+az group exists --subscription "$(jq -r .subscription_id demo.auto.tfvars.json)" --name "$(jq -r .resource_group demo.auto.tfvars.json)"
 ```
 
 De laatste opdracht hoort `false` te geven. Alleen de VM stoppen laat kosten
-voor onder meer de schijf en het IP doorlopen. Verwijder het opgeslagen plan
-en de stateback-ups na bevestigde verwijdering. Voer daarna `unset TF_VAR_admin_password` uit. Commit nooit state, wachtwoorden of plannen.
+voor onder meer de schijf en het IP doorlopen. Verwijder het opgeslagen plan,
+het lokale instellingenbestand en de stateback-ups na bevestigde verwijdering. Voer daarna `unset TF_VAR_admin_password` uit. Commit nooit state, wachtwoorden of plannen.
